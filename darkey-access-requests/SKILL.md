@@ -1,6 +1,6 @@
 ---
 name: darkey-access-requests
-description: 'Ask the Darkey owner for access to ONE secret (key), or exceptionally to a whole project, when a Darkey operation is refused for lack of access: "this agent token has no access to project …", "cannot read NAME in project …", a 403, a secret outside your scope, or a temporary grant that expired. Covers `darkey me`, `darkey request --project … --secret NAME --reason … --wait` and the MCP tools request_access / access_status / whoami, how to name the exact key and write a short honest reason, when a whole-project request is justified, the duration the owner picks (your ttl is only a suggestion, 90 days max), waiting for the owner''s Yes/No popup, and what to do when the answer is no.'
+description: 'Ask the Darkey owner for access to ONE secret (key), or exceptionally to a whole project, when a Darkey operation is refused for lack of access: "this agent token has no access to project …", "cannot read NAME in project …", a 403, a secret outside your scope, or a temporary grant that expired. Covers `darkey keys` (find the exact key name), `darkey me`, `darkey request --project … --secret NAME --reason … --wait` and the MCP tools request_access / access_status / whoami, how to name the exact key and write a short honest reason, when a whole-project request is justified, the duration the owner picks (your ttl is only a suggestion, 90 days max), waiting for the owner''s Yes/No popup, and what to do when the answer is no.'
 license: MIT
 allowed-tools: Bash
 ---
@@ -23,7 +23,7 @@ Without `--secret` (MCP: omit `secret`), the request is for the **whole project*
 - you know which keys it uses, or the user told you the task needs the project's configuration as a whole;
 - asking key by key would mean more than about three separate requests for the same task.
 
-Otherwise ask key by key. Never ask for a whole project "to be safe", to explore it, or because you do not know the key's name (ask the user the name). Say in the reason why one key is not enough.
+Otherwise ask key by key. Never ask for a whole project "to be safe", to explore it, or because you do not know the key's name (run `darkey keys` to find it). Say in the reason why one key is not enough.
 
 ## When to ask
 
@@ -31,13 +31,14 @@ Ask only when all of these hold:
 
 - A Darkey call actually failed for lack of access: `this agent token has no access to project …`, `cannot read NAME in project …`, 403, or `darkey me` shows neither the project nor the key (or its grant ended).
 - The task the user gave you really needs **that key** (or, exceptionally, that whole project, see above). Not "might be handy later", not "the whole project just in case".
-- You know the project (id or name) and the **exact secret name** (e.g. `STRIPE_SECRET_KEY`). If unsure, ask the user; do not probe names (an unknown project or key answers 404).
+- You know the project (id or name) and the **exact secret name** (e.g. `STRIPE_SECRET_KEY`). If unsure, run `darkey keys`: it lists every project and the names of its keys (never a value), marked `ok` or `ask`. Pick the key that matches the task; if several could, ask the user which one. Do not probe names by trial and error (an unknown project or key answers 404).
 
 Do **not** request for: a locked vault (423 → ask the user to unlock it in the app), a dead token (401 → `darkey-setup`), a typo in a secret name, or a key you can already read (`409` = you already have it, through the whole project or a running grant; re-check your command). A whole-project request answers `409` when the project is already open to you.
 
 ## How
 
 ```bash
+darkey keys                   # every project and its key names (no values): ok / ask
 darkey me                     # your agent, whole projects, and keys granted one by one
 darkey request --project billing-prod --secret STRIPE_SECRET_KEY \
   --reason "Run the Stripe price sync the user asked for (scripts/sync-prices.js)." --ttl 1h --wait
