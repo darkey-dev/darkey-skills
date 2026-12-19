@@ -1,6 +1,6 @@
 ---
 name: darkey-access-requests
-description: 'Ask the Darkey owner for access to a project when a Darkey operation is refused for lack of access: "this agent token has no access to project …", a 403, a project outside your scope, or a temporary grant that expired. Covers `darkey me`, `darkey request --project … --reason … --wait` and the MCP tools request_access / access_status, how to write a short honest reason, waiting for the owner''s Yes/No popup, and what to do when the answer is no.'
+description: 'Ask the Darkey owner for access to a project when a Darkey operation is refused for lack of access: "this agent token has no access to project …", a 403, a project outside your scope, or a temporary grant that expired. Covers `darkey me`, `darkey request --project … --reason … --wait` and the MCP tools request_access / access_status / whoami, how to write a short honest reason, waiting for the owner''s Yes/No popup, and what to do when the answer is no.'
 license: MIT
 allowed-tools: Bash
 ---
@@ -28,11 +28,12 @@ darkey me                     # your agent, its projects and when temporary gran
 darkey request --project billing-prod --reason "Run the Stripe price sync the user asked for (scripts/sync-prices.js needs STRIPE_SECRET_KEY)." --ttl 1h --wait
 ```
 
-- `--project <name|id>`, `--reason "<1–500 chars>"`, `--ttl` = how long access lasts if approved (default 1h, min 1 min, max 24h). Ask for the shortest duration that covers the task.
-- Without `--wait` it prints the request id and returns. With `--wait` it polls until the owner answers, at most 10 minutes (a pending request expires after 10 min).
-- Exit code with `--wait`: **0** approved, **3** denied, **4** expired (no answer in time). Anything else is an error (404 unknown project, 429 = you already have 3 pending requests, 401 token revoked).
+- `--project <name|id>` (defaults to the configured project), `--reason "<1–500 chars>"`, `--ttl` = how long access lasts if approved: `30m`, `1h`, `2h30m`, `1d` or seconds, from 1 min to 24h (default `1h`). Ask for the shortest duration that covers the task.
+- Without `--wait` it prints `<id>\tpending` and returns; `darkey request --id <id>` shows the status later, `darkey request --id <id> --wait` waits for it. With `--wait` it polls every 2 s until the owner answers, at most 10 minutes (a pending request expires after 10 min), and prints the request id on stderr first.
+- Output and exit code with `--wait`: **0** `approved\tuntil <unix time> (in …)` (or `permanent`), **3** `denied`, **4** `expired` (no answer in time). Exit **1** is an error, with a message: unknown project (404), you already have access (409, re-check your command) or a request for that project is already pending (409, keep waiting), you already have 3 pending requests (429), token revoked or expired (401).
+- `darkey me` prints your agent and, per project, `permanent` or `until <unix time> (in 42m)`.
 
-MCP equivalent: `request_access { project, reason, ttl_secs? }` → id + status, then `access_status { id }` (poll every few seconds, not in a tight loop) until it is no longer `pending`.
+MCP equivalent: `request_access { project, reason, ttl_secs? }` (ttl_secs 60–86400, default 3600) → `{ id, status: "pending", expires_at }`, then `access_status { id }` → `{ status, project_id, granted_until }` (poll every few seconds, not in a tight loop) until it is no longer `pending`. `whoami` is the MCP `darkey me`. When `run_with_secrets` or `list_secrets` fails for lack of access, its message points to `request_access`.
 
 Before waiting, tell the user in one line that a request is waiting for them in the Darkey app, so they know to look.
 

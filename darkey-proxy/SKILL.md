@@ -53,6 +53,7 @@ Never put a real key in the placeholder, and never send your own `Authorization`
 
 - HTTP call with a key in a header → **proxy** (or the MCP tool `http_request_with_secret`, same logic).
 - Request signing (JWT from a .p8, AWS SigV4, HMAC webhooks), database URLs, CLIs that read env vars, key files → `darkey run`.
+- The proxy only injects **text** secrets; file secrets (kind `file` in `list_secrets`) are never put in headers and a route that names one fails. Use `darkey run` for them.
 
 ## Security rules (same in every Darkey skill)
 

@@ -1,6 +1,6 @@
 ---
 name: darkey-mcp
-description: 'Use the Darkey MCP server (`darkey mcp`) and its tools list_secrets, run_with_secrets, http_request_with_secret, request_access and access_status to use API keys and key files without seeing them. Use when these tools are available in your client, when you need to know which secret names or proxy routes a project has, or when the user asks to add Darkey to Claude Code, Cursor, Codex or another MCP client.'
+description: 'Use the Darkey MCP server (`darkey mcp`) and its tools list_secrets, run_with_secrets, http_request_with_secret, request_access, access_status and whoami to use API keys and key files without seeing them. Use when these tools are available in your client, when you need to know which secret names or proxy routes a project has, or when the user asks to add Darkey to Claude Code, Cursor, Codex or another MCP client.'
 license: MIT
 allowed-tools: Bash, Read, Edit
 ---
@@ -34,13 +34,14 @@ args = ["mcp", "--project", "<project-id>"]
 
 | Tool | Arguments | Returns |
 |---|---|---|
-| `list_secrets` | `project?` | secret **names** and proxy routes (with the secrets each route needs). Never values. |
+| `list_secrets` | `project?` | `secrets`: `[{ name, kind: "text" \| "file", filename (files only) }]`, and proxy routes (with the secrets each route needs). Never values. |
 | `http_request_with_secret` | `path`, `method?` (GET), `headers?`, `body?`, `project?` | `{ status, headers, body, truncated }`, masked. `path` = route prefix + upstream path, e.g. `/openai/v1/models`. |
-| `run_with_secrets` | `command`, `project?`, `only?`, `cwd?`, `timeout_secs?` (120, max 1800) | `{ exit_code, timed_out, stdout, stderr }`, masked, output capped at 256 KiB. `command` runs with `sh -c`; secrets are env vars named after them. |
-| `request_access` | `project`, `reason`, `ttl_secs?` | request id + status. See `darkey-access-requests`. |
-| `access_status` | `id` | `pending`, `approved`, `denied` or `expired`. |
+| `run_with_secrets` | `command`, `project?`, `only?`, `cwd?`, `timeout_secs?` (120, max 1800) | `{ exit_code, timed_out, stdout, stderr }`, masked, output capped at 256 KiB. `command` runs with `sh -c`; secrets are env vars named after them; a file secret's variable holds the path of a temporary copy deleted when the command ends. |
+| `request_access` | `project` (id or name), `reason`, `ttl_secs?` (3600, 60–86400) | `{ id, status: "pending", expires_at }`. See `darkey-access-requests`. |
+| `access_status` | `id` | `{ id, status, project_id, granted_until }`; status is `pending`, `approved`, `denied` or `expired`. |
+| `whoami` | none | `{ id, name, projects: [{ id, name, expires_at }] }` (`expires_at` null = permanent). Never secrets. |
 
-`request_access` / `access_status`, and the `kind`/filename shown by `list_secrets` for file secrets, need a recent darkey CLI. If they are missing from your tool list, the installed CLI predates them: tell the user.
+`request_access` / `access_status` / `whoami`, and the `kind`/filename shown by `list_secrets` for file secrets, need a recent darkey CLI. If they are missing from your tool list, the installed CLI predates them: tell the user.
 
 ## How to use them
 

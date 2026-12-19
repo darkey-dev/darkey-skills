@@ -62,7 +62,7 @@ export OPENAI_API_KEY=$(darkey run -- printenv OPENAI_API_KEY)   # tries to pull
 
 > Requires a darkey CLI with file secrets. If a file secret does not show up as a path, the installed CLI predates it: tell the user to update the CLI.
 
-A secret of kind `file` (e.g. an Apple `AuthKey_XXXX.p8`) is written to a private temporary directory (mode 0700, file 0600, original file name) and the variable holds its **absolute path**: `APPLE_API_KEY=/tmp/…/AuthKey_XXXX.p8`. The directory is deleted when the command exits (also on Ctrl-C). Contents that are text (PEM, JSON) are masked in the output too.
+A secret of kind `file` (e.g. an Apple `AuthKey_XXXX.p8`) is written to a private temporary directory (`$XDG_RUNTIME_DIR` or the system temp dir; mode 0700, file 0600, original file name; two secrets with the same file name get a subdirectory each, `…/NAME/file`) and the variable holds its **absolute path**: `APPLE_API_KEY=/run/user/1000/darkey-run-…/AuthKey_XXXX.p8`. The directory is deleted when the command exits (also when it is killed, on Ctrl-C / SIGTERM). Contents that are text (PEM, JSON) are masked in the output too (whole, line by line, and base64), and the base64 of any file. `--only` works for file secrets too. `list_secrets` (MCP) shows which secrets are files.
 
 Pass the **path** to the tool that needs it. Never open the file yourself.
 
@@ -99,7 +99,7 @@ Rules for file secrets, on top of the security rules:
 
 | Message | Meaning | Do |
 |---|---|---|
-| `this agent token has no access to project …` | not in scope, or the temporary grant expired | `darkey-access-requests` |
+| `this agent token has no access to project …` (+ a `darkey request …` hint) | not in scope, or the temporary grant expired | `darkey-access-requests` |
 | `darkey-api: 401 … (token missing, expired or revoked)` | your agent token is dead | tell the user; they create a new token (`darkey-setup`) |
 | `darkey-api: 423 … (unlock the vault …)` | the vault is locked | ask the user to unlock it in the desktop app; never ask for the password |
 | `secret NAME not found in project …` | wrong `--only` name | check names with `list_secrets` or ask the user |

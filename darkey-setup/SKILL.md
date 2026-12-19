@@ -39,12 +39,23 @@ darkey status   # config path, server, pinned cert, agent token set/not set, def
 darkey me       # (recent CLI) your agent name and the projects you can use, with grant expiry
 ```
 
+`darkey me` prints:
+
+```
+agent:    ci (3b1f…)
+projects:
+  ios      6d0c…  permanent
+  billing  91aa…  until 1766150000 (in 42m)
+```
+
+With no project at all, it prints `projects: none` and points to `darkey request` (see `darkey-access-requests`).
+
 `darkey status` says whether a token is set, never the token. If the vault shows `locked`, ask the user to unlock it in the desktop app.
 
 | Symptom | Fix (by the user) |
 |---|---|
 | `no server configured` / `no agent token configured` | run `darkey login` |
-| `401 … (token missing, expired or revoked)` | create a new agent token in the app, `darkey login` again |
+| `darkey-api: 401 …` (token missing, expired or revoked) | create a new agent token in the app, `darkey login` again |
 | certificate / fingerprint error | the server certificate was regenerated: `darkey login` with the new fingerprint |
 | `this agent token has no access to project …` | not a setup problem: see `darkey-access-requests` |
 
