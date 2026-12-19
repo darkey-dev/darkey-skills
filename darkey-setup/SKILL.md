@@ -49,7 +49,7 @@ secrets (granted one by one, the rest of their project stays closed):
   billing/STRIPE_SECRET_KEY  91aa…  until 1766150000 (in 42m)
 ```
 
-`projects` are opened whole (all their keys). `secrets` are single keys of other projects, opened by an approved access request until the time shown; the other keys of those projects stay closed. With none, it prints `projects: none` and `secrets:  none granted one by one`, pointing to `darkey request --secret NAME` (see `darkey-access-requests`).
+`projects` are opened whole (all their keys), permanently or, after an approved whole-project request, until the time shown. `secrets` are single keys of other projects, opened by an approved access request until the time shown; the other keys of those projects stay closed. With none, it prints `projects: none` and `secrets:  none granted one by one`, pointing to `darkey request --secret NAME` (see `darkey-access-requests`).
 
 `darkey status` says whether a token is set, never the token. If the vault shows `locked`, ask the user to unlock it in the desktop app.
 
