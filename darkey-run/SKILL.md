@@ -17,6 +17,7 @@ darkey run -- pnpm deploy        # project from DARKEY_PROJECT or the config
 
 - `--project <id>`: project id (falls back to `DARKEY_PROJECT`, then the `project` saved by `darkey login`).
 - `--only NAME` (repeatable): inject only these secrets. Prefer it: inject what the command needs, nothing more.
+- In a project where you only hold keys granted one by one (approved access requests, see `darkey me`), `darkey run` injects those keys and nothing else of the project; the others are simply absent.
 - Everything after `--` is the command, run as is (no shell). Use `sh -c '…'` only when you need shell features, and keep `$VAR` expansions **inside** the single quotes so the child expands them, not your shell.
 - The exit code is the child's (`128 + signal` if killed). `DARKEY_*` variables are stripped from the child.
 - To find which names exist: `list_secrets` (MCP) or ask the user. Do not guess by dumping the environment.
@@ -99,9 +100,9 @@ Rules for file secrets, on top of the security rules:
 
 | Message | Meaning | Do |
 |---|---|---|
-| `this agent token has no access to project …` (+ a `darkey request …` hint) | not in scope, or the temporary grant expired | `darkey-access-requests` |
+| `this agent token has no access to project …` (+ a `darkey request --project … --secret <NAME> …` hint) | project not in scope and no key of it granted, or the grant expired | `darkey-access-requests`: ask for the exact key the command needs |
+| `this agent token cannot read NAME in project …` (+ `darkey request … --secret NAME …`) | with `--only`: NAME is not granted to you (or does not exist) | if the task needs it, `darkey-access-requests` for that key; else fix the name |
 | `darkey-api: 401 … (token missing, expired or revoked)` | your agent token is dead | tell the user; they create a new token (`darkey-setup`) |
 | `darkey-api: 423 … (unlock the vault …)` | the vault is locked | ask the user to unlock it in the desktop app; never ask for the password |
-| `secret NAME not found in project …` | wrong `--only` name | check names with `list_secrets` or ask the user |
 | `project … not found` | wrong id | ask the user for the project id |
 | `no server configured` / `no agent token configured` | CLI not set up | `darkey-setup` |

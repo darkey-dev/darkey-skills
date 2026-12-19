@@ -37,18 +37,20 @@ args = ["mcp", "--project", "<project-id>"]
 | `list_secrets` | `project?` | `secrets`: `[{ name, kind: "text" \| "file", filename (files only) }]`, and proxy routes (with the secrets each route needs). Never values. |
 | `http_request_with_secret` | `path`, `method?` (GET), `headers?`, `body?`, `project?` | `{ status, headers, body, truncated }`, masked. `path` = route prefix + upstream path, e.g. `/openai/v1/models`. |
 | `run_with_secrets` | `command`, `project?`, `only?`, `cwd?`, `timeout_secs?` (120, max 1800) | `{ exit_code, timed_out, stdout, stderr }`, masked, output capped at 256 KiB. `command` runs with `sh -c`; secrets are env vars named after them; a file secret's variable holds the path of a temporary copy deleted when the command ends. |
-| `request_access` | `project` (id or name), `reason`, `ttl_secs?` (3600, 60–86400) | `{ id, status: "pending", expires_at }`. See `darkey-access-requests`. |
-| `access_status` | `id` | `{ id, status, project_id, granted_until }`; status is `pending`, `approved`, `denied` or `expired`. |
-| `whoami` | none | `{ id, name, projects: [{ id, name, expires_at }] }` (`expires_at` null = permanent). Never secrets. |
+| `request_access` | `project` (id or name), `secret` (exact name of the ONE key you need), `reason`, `ttl_secs?` (3600, 60–86400) | `{ id, status: "pending", expires_at }`. A yes opens that key only, never the rest of the project: one request per key. See `darkey-access-requests`. |
+| `access_status` | `id` | `{ id, status, project_id, secret, granted_until }`; status is `pending`, `approved`, `denied` or `expired`. On approved, retry with `project = project_id`, `only = [secret]`. |
+| `whoami` | none | `{ id, name, projects: [{ id, name, expires_at }], secrets: [{ project_id, project_name, name, expires_at }] }`: whole projects (`expires_at` null = permanent), then keys granted one by one in other projects. Never values. |
 
-`request_access` / `access_status` / `whoami`, and the `kind`/filename shown by `list_secrets` for file secrets, need a recent darkey CLI. If they are missing from your tool list, the installed CLI predates them: tell the user.
+`request_access` / `access_status` / `whoami`, and the `kind`/filename shown by `list_secrets` for file secrets, need a recent darkey CLI; `request_access` takes `secret` since per-key grants. If they are missing from your tool list (or `request_access` has no `secret`), the installed CLI predates them: tell the user.
+
+In a project where you only hold keys granted one by one, `list_secrets` and `run_with_secrets` see those keys and nothing else of the project.
 
 ## How to use them
 
 1. Start with `list_secrets` to learn the exact names and routes. Do not guess names.
 2. HTTP API with a header key → `http_request_with_secret` (the key never reaches any process). Do not set `Authorization` yourself.
 3. Commands, SDKs, signing, key files → `run_with_secrets`, with `only` set to what the command needs. Same command-writing rules as `darkey-run` (file secrets are paths; never `cat` them).
-4. A tool answers "no access to project", 401 or 403 → stop and follow `darkey-access-requests`. Vault locked (423) → ask the user to unlock it in the desktop app.
+4. A tool answers "no access to project", "cannot read NAME" or 403 → stop and follow `darkey-access-requests` (ask for the exact key the call needs). 401 → `darkey-setup`. Vault locked (423) → ask the user to unlock it in the desktop app.
 
 ```json
 { "tool": "http_request_with_secret", "arguments": { "path": "/github/repos/acme/api/issues?state=open", "method": "GET" } }

@@ -36,7 +36,7 @@ The config goes to `~/.config/darkey/config.toml` (or `$XDG_CONFIG_HOME/darkey/`
 
 ```bash
 darkey status   # config path, server, pinned cert, agent token set/not set, default project, vault reachable/locked
-darkey me       # (recent CLI) your agent name and the projects you can use, with grant expiry
+darkey me       # (recent CLI) your agent name, the projects you can use and the keys granted one by one, with grant expiry
 ```
 
 `darkey me` prints:
@@ -44,11 +44,12 @@ darkey me       # (recent CLI) your agent name and the projects you can use, wit
 ```
 agent:    ci (3b1f…)
 projects:
-  ios      6d0c…  permanent
-  billing  91aa…  until 1766150000 (in 42m)
+  ios  6d0c…  permanent
+secrets (granted one by one, the rest of their project stays closed):
+  billing/STRIPE_SECRET_KEY  91aa…  until 1766150000 (in 42m)
 ```
 
-With no project at all, it prints `projects: none` and points to `darkey request` (see `darkey-access-requests`).
+`projects` are opened whole (all their keys). `secrets` are single keys of other projects, opened by an approved access request until the time shown; the other keys of those projects stay closed. With none, it prints `projects: none` and `secrets:  none granted one by one (ask with \`darkey request --secret NAME\`)` (see `darkey-access-requests`).
 
 `darkey status` says whether a token is set, never the token. If the vault shows `locked`, ask the user to unlock it in the desktop app.
 
