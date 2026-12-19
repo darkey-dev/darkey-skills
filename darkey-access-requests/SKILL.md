@@ -7,7 +7,7 @@ allowed-tools: Bash
 
 # Darkey access requests
 
-> `darkey keys` (MCP: `list_keys`) needs a recent CLI and server; if `darkey keys --help` fails or the server says it has no key catalog, tell the user the CLI or app needs updating, and ask them which key the task needs.
+> `darkey keys` (MCP: `list_keys`) needs a recent CLI and server, and an agent created with the « Lister les clés » permission (`keys.list`). If `darkey keys --help` fails, the server says it has no key catalog, or it answers that this agent may not list keys (403), tell the user (update the CLI/app, or give the agent that permission) and, meanwhile, ask them which key the task needs.
 >
 > Requires a darkey CLI with per-key access requests (`darkey request --secret`). If `darkey request --help` does not list `--secret`, the installed CLI predates them: tell the user which secret you need, in which project, and why, and let them grant it. Whole-project requests (no `--secret`) and `--ttl` up to `90d` need a CLI where `--secret` is optional and `--ttl` says "1m to 90d"; with an older one, ask key by key.
 
