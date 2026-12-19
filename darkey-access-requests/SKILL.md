@@ -1,12 +1,14 @@
 ---
 name: darkey-access-requests
-description: 'Ask the Darkey owner for access to ONE secret (key), or exceptionally to a whole project, when a Darkey operation is refused for lack of access: "this agent token has no access to project …", "cannot read NAME in project …", a 403, a secret outside your scope, or a temporary grant that expired. Covers `darkey keys` (find the exact key name), `darkey me`, `darkey request --project … --secret NAME --reason … --wait` and the MCP tools request_access / access_status / whoami, how to name the exact key and write a short honest reason, when a whole-project request is justified, the duration the owner picks (your ttl is only a suggestion, 90 days max), waiting for the owner''s Yes/No popup, and what to do when the answer is no.'
+description: 'Ask the Darkey owner for access to ONE secret (key), or exceptionally to a whole project, when a Darkey operation is refused for lack of access: "this agent token has no access to project …", "cannot read NAME in project …", a 403, a secret outside your scope, or a temporary grant that expired. Covers `darkey keys` / MCP list_keys (find the exact project and key names yourself, never ask the user for them), `darkey me`, `darkey request --project … --secret NAME --reason … --wait` and the MCP tools request_access / access_status / whoami, how to name the exact key and write a short honest reason, when a whole-project request is justified, the duration the owner picks (your ttl is only a suggestion, 90 days max), waiting for the owner''s Yes/No popup, and what to do when the answer is no.'
 license: MIT
 allowed-tools: Bash
 ---
 
 # Darkey access requests
 
+> `darkey keys` (MCP: `list_keys`) needs a recent CLI and server; if `darkey keys --help` fails or the server says it has no key catalog, tell the user the CLI or app needs updating, and ask them which key the task needs.
+>
 > Requires a darkey CLI with per-key access requests (`darkey request --secret`). If `darkey request --help` does not list `--secret`, the installed CLI predates them: tell the user which secret you need, in which project, and why, and let them grant it. Whole-project requests (no `--secret`) and `--ttl` up to `90d` need a CLI where `--secret` is optional and `--ttl` says "1m to 90d"; with an older one, ask key by key.
 
 An agent token only reaches the projects the owner assigned to it. When you need a key from another project (or a temporary grant ran out), you **ask for that one key**: the owner gets a large blocking popup in the Darkey desktop app, « *agent* demande l'accès à la clé *SECRET* », with the project, your reason (as plain text) and the duration, and two buttons, **Refuser** / **Autoriser**.
@@ -31,14 +33,15 @@ Ask only when all of these hold:
 
 - A Darkey call actually failed for lack of access: `this agent token has no access to project …`, `cannot read NAME in project …`, 403, or `darkey me` shows neither the project nor the key (or its grant ended).
 - The task the user gave you really needs **that key** (or, exceptionally, that whole project, see above). Not "might be handy later", not "the whole project just in case".
-- You know the project (id or name) and the **exact secret name** (e.g. `STRIPE_SECRET_KEY`). If unsure, run `darkey keys`: it lists every project and the names of its keys (never a value), marked `ok` or `ask`. Pick the key that matches the task; if several could, ask the user which one. Do not probe names by trial and error (an unknown project or key answers 404).
+- You know the project (id or name) and the **exact secret name** (e.g. `STRIPE_SECRET_KEY`), **from `darkey keys`** (MCP: `list_keys`), run first. It lists every project of the vault and the names of its keys, never a value: per project `no access`, `some keys` or `full access · …`; per key `file` for a key file and `✓` when you can already use it. Pick the project and key that match the task yourself. **Never ask the user to tell you or spell a name**: that is what the catalog is for. Only if two keys could both fit and the task does not say which, show the user both names and ask which one the task needs. Do not probe names by trial and error (an unknown project or key answers 404, and the error points back to `darkey keys`).
 
 Do **not** request for: a locked vault (423 → ask the user to unlock it in the app), a dead token (401 → `darkey-setup`), a typo in a secret name, or a key you can already read (`409` = you already have it, through the whole project or a running grant; re-check your command). A whole-project request answers `409` when the project is already open to you.
 
 ## How
 
 ```bash
-darkey keys                   # every project and its key names (no values): ok / ask
+darkey keys                   # every project and its key names (never values); ✓ = usable now
+darkey keys --project GLOBAL  # one project (name or id)
 darkey me                     # your agent, whole projects, and keys granted one by one
 darkey request --project billing-prod --secret STRIPE_SECRET_KEY \
   --reason "Run the Stripe price sync the user asked for (scripts/sync-prices.js)." --ttl 1h --wait
@@ -52,13 +55,13 @@ darkey request --project app-ios \
 # (stderr) Use it with: darkey run --project <project id> -- <command>
 ```
 
-- `--project <name|id>` (defaults to the configured project), `--secret <NAME>` (exact name; omit only for a justified whole-project request), `--reason "<1–500 chars>"`, `--ttl` = the duration you **suggest**: `30m`, `1h`, `2h30m`, `1d`, `2w` or seconds, from 1 min to 90 days (`90d`, default `1h`). Suggest the shortest duration that covers the task; the owner decides (1 h to 90 days).
+- `--project <name|id>` (defaults to the configured project), `--secret <NAME>` (exact name, as `darkey keys` prints it; omit only for a justified whole-project request), `--reason "<1–500 chars>"`, `--ttl` = the duration you **suggest**: `30m`, `1h`, `2h30m`, `1d`, `2w` or seconds, from 1 min to 90 days (`90d`, default `1h`). Suggest the shortest duration that covers the task; the owner decides (1 h to 90 days).
 - **One request per key.** Two keys needed → two requests, each with its own reason. At most 3 pending at a time, and one pending per key (or per whole project).
 - Without `--wait` it prints `<id>\tpending` and returns; `darkey request --id <id>` shows the status later, `darkey request --id <id> --wait` waits for it. With `--wait` it polls every 2 s until the owner answers, at most 10 minutes (a pending request expires after 10 min), and prints the request id on stderr first.
 - Output and exit code with `--wait`: **0** `approved\tuntil <unix time> (in …)` (the real end, from the owner's choice), then on stderr the `darkey run` line to use (with the project **id**: `run` takes ids); **3** `denied`; **4** `expired` (no answer in time). Exit **1** is an error, with a message: unknown project or key (404), you can already read that key or project (409, re-check your command) or the same request is already pending (409, keep waiting), you already have 3 pending requests (429), token revoked or expired (401).
 - After approval, `darkey run --project <id> -- …` injects only the keys granted to you in that project (all of them after a whole-project approval); use `--only <NAME>` to be explicit.
 
-MCP equivalent: `request_access { project, secret?, reason, ttl_secs? }` (`secret` omitted = whole project, same rules as above; ttl_secs is a suggestion, 60–7776000 = 90 days, default 3600) → `{ id, status: "pending", expires_at }`, then `access_status { id }` → `{ status, project_id, secret, granted_until }` (`secret` null for a whole project; `granted_until` = the real end the owner chose; poll every few seconds, not in a tight loop) until it is no longer `pending`. On approval, retry with `project = project_id` and, for a key, `only = [secret]`. `whoami` is the MCP `darkey me` (`projects` and `secrets`). When `run_with_secrets` or `list_secrets` fails for lack of access, its message points to `request_access` and names the key when it knows it.
+MCP equivalent: first `list_keys { project? }` → `{ projects: [{ id, name, access: "full" | "partial" | "none", expires_at, secrets: [{ name, kind, access, expires_at }] }] }` (names only, never values) to pick the exact names; then `request_access { project, secret?, reason, ttl_secs? }` (`secret` omitted = whole project, same rules as above; ttl_secs is a suggestion, 60–7776000 = 90 days, default 3600) → `{ id, status: "pending", expires_at }`, then `access_status { id }` → `{ status, project_id, secret, granted_until }` (`secret` null for a whole project; `granted_until` = the real end the owner chose; poll every few seconds, not in a tight loop) until it is no longer `pending`. On approval, retry with `project = project_id` and, for a key, `only = [secret]`. `whoami` is the MCP `darkey me` (`projects` and `secrets`). When `run_with_secrets` or `list_secrets` fails for lack of access, its message points to `request_access` and names the key when it knows it.
 
 Before waiting, tell the user in one line that a request for *KEY* (or for the whole project *PROJECT*) is waiting for them in the Darkey app, so they know to look.
 

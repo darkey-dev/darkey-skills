@@ -1,6 +1,6 @@
 ---
 name: darkey-mcp
-description: 'Use the Darkey MCP server (`darkey mcp`) and its tools list_secrets, run_with_secrets, http_request_with_secret, request_access, access_status and whoami to use API keys and key files without seeing them. Use when these tools are available in your client, when you need to know which secret names or proxy routes a project has, or when the user asks to add Darkey to Claude Code, Cursor, Codex or another MCP client.'
+description: 'Use the Darkey MCP server (`darkey mcp`) and its tools list_secrets, run_with_secrets, http_request_with_secret, list_keys, request_access, access_status and whoami to use API keys and key files without seeing them. Use when these tools are available in your client, when you need to know which projects and secret names exist (list_keys) or which proxy routes a project has, or when the user asks to add Darkey to Claude Code, Cursor, Codex or another MCP client.'
 license: MIT
 allowed-tools: Bash, Read, Edit
 ---
@@ -37,11 +37,12 @@ args = ["mcp", "--project", "<project-id>"]
 | `list_secrets` | `project?` | `secrets`: `[{ name, kind: "text" \| "file", filename (files only) }]`, and proxy routes (with the secrets each route needs). Never values. |
 | `http_request_with_secret` | `path`, `method?` (GET), `headers?`, `body?`, `project?` | `{ status, headers, body, truncated }`, masked. `path` = route prefix + upstream path, e.g. `/openai/v1/models`. |
 | `run_with_secrets` | `command`, `project?`, `only?`, `cwd?`, `timeout_secs?` (120, max 1800) | `{ exit_code, timed_out, stdout, stderr }`, masked, output capped at 256 KiB. `command` runs with `sh -c`; secrets are env vars named after them; a file secret's variable holds the path of a temporary copy deleted when the command ends. |
-| `request_access` | `project` (id or name), `secret?` (exact name of the ONE key you need; omit only when the task truly needs many of the project's keys: the request is then for the whole project), `reason`, `ttl_secs?` (a suggestion: 3600 by default, 60–7776000 = 90 days) | `{ id, status: "pending", expires_at }`. A yes for a key opens that key only, never the rest of the project: one request per key. The owner picks the duration (1 h to 90 days). See `darkey-access-requests`. |
+| `list_keys` | `project?` (id or name; default: every project) | `{ projects: [{ id, name, access: "full" \| "partial" \| "none", expires_at, secrets: [{ name, kind, access, expires_at }] }] }`: every project of the vault, even those you cannot use, and the names of their keys; `access` true = usable now. Never values, never file names. Use it to find the exact names for `request_access` yourself. |
+| `request_access` | `project` (id or name, as `list_keys` shows it), `secret?` (exact name of the ONE key you need, from `list_keys`; omit only when the task truly needs many of the project's keys: the request is then for the whole project), `reason`, `ttl_secs?` (a suggestion: 3600 by default, 60–7776000 = 90 days) | `{ id, status: "pending", expires_at }`. A yes for a key opens that key only, never the rest of the project: one request per key. The owner picks the duration (1 h to 90 days). See `darkey-access-requests`. |
 | `access_status` | `id` | `{ id, status, project_id, secret, granted_until }`; status is `pending`, `approved`, `denied` or `expired`; `secret` is null for a whole-project request; `granted_until` is the real end the owner chose. On approved, retry with `project = project_id` (and `only = [secret]` for a key). |
 | `whoami` | none | `{ id, name, projects: [{ id, name, expires_at }], secrets: [{ project_id, project_name, name, expires_at }] }`: whole projects (`expires_at` null = permanent), then keys granted one by one in other projects. Never values. |
 
-`request_access` / `access_status` / `whoami`, and the `kind`/filename shown by `list_secrets` for file secrets, need a recent darkey CLI; `request_access` takes `secret` since per-key grants, and accepts it omitted (whole project) and `ttl_secs` up to 7776000 since the owner picks the duration. If they are missing from your tool list (or `request_access` has no `secret`), the installed CLI predates them: tell the user.
+`list_keys` needs a CLI and server with the key catalog; without it, ask the user which key the task needs. `request_access` / `access_status` / `whoami`, and the `kind`/filename shown by `list_secrets` for file secrets, need a recent darkey CLI; `request_access` takes `secret` since per-key grants, and accepts it omitted (whole project) and `ttl_secs` up to 7776000 since the owner picks the duration. If they are missing from your tool list (or `request_access` has no `secret`), the installed CLI predates them: tell the user.
 
 In a project where you only hold keys granted one by one, `list_secrets` and `run_with_secrets` see those keys and nothing else of the project.
 
@@ -50,7 +51,7 @@ In a project where you only hold keys granted one by one, `list_secrets` and `ru
 1. Start with `list_secrets` to learn the exact names and routes. Do not guess names.
 2. HTTP API with a header key → `http_request_with_secret` (the key never reaches any process). Do not set `Authorization` yourself.
 3. Commands, SDKs, signing, key files → `run_with_secrets`, with `only` set to what the command needs. Same command-writing rules as `darkey-run` (file secrets are paths; never `cat` them).
-4. A tool answers "no access to project", "cannot read NAME" or 403 → stop and follow `darkey-access-requests` (ask for the exact key the call needs). 401 → `darkey-setup`. Vault locked (423) → ask the user to unlock it in the desktop app.
+4. A tool answers "no access to project", "cannot read NAME" or 403, or the key you need is in a project you do not hold → call `list_keys` to find the exact project and key names (never ask the user for them), then follow `darkey-access-requests` (ask for the exact key the call needs). 401 → `darkey-setup`. Vault locked (423) → ask the user to unlock it in the desktop app.
 
 ```json
 { "tool": "http_request_with_secret", "arguments": { "path": "/github/repos/acme/api/issues?state=open", "method": "GET" } }

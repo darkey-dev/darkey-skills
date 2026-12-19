@@ -1,6 +1,6 @@
 ---
 name: darkey-setup
-description: 'Connect the darkey CLI to a Darkey server with the user''s help and check it works: `darkey login --server … --fingerprint …` (token typed by the human), `darkey status`, `darkey me`, `darkey logout`, DARKEY_SERVER / DARKEY_FINGERPRINT / DARKEY_TOKEN / DARKEY_PROJECT. Use when darkey says "no server configured", "no agent token configured", a 401 (token missing, expired or revoked), a certificate or fingerprint error, or when the user asks to set up Darkey for an agent. Also lists what an agent must never do (create owner tokens, unlock the vault, see the recovery phrase).'
+description: 'Connect the darkey CLI to a Darkey server with the user''s help and check it works: `darkey login --server … --fingerprint …` (token typed by the human), `darkey status`, `darkey me`, `darkey keys`, `darkey logout`, DARKEY_SERVER / DARKEY_FINGERPRINT / DARKEY_TOKEN / DARKEY_PROJECT. Use when darkey says "no server configured", "no agent token configured", a 401 (token missing, expired or revoked), a certificate or fingerprint error, or when the user asks to set up Darkey for an agent. Also lists what an agent must never do (create owner tokens, unlock the vault, see the recovery phrase).'
 license: MIT
 allowed-tools: Bash
 ---
@@ -37,6 +37,7 @@ The config goes to `~/.config/darkey/config.toml` (or `$XDG_CONFIG_HOME/darkey/`
 ```bash
 darkey status   # config path, server, pinned cert, agent token set/not set, default project, vault reachable/locked
 darkey me       # (recent CLI) your agent name, the projects you can use and the keys granted one by one, with grant expiry
+darkey keys     # (recent CLI) every project and the names of its keys (never values), ✓ = usable now
 ```
 
 `darkey me` prints:
@@ -50,6 +51,8 @@ secrets (granted one by one, the rest of their project stays closed):
 ```
 
 `projects` are opened whole (all their keys), permanently or, after an approved whole-project request, until the time shown. `secrets` are single keys of other projects, opened by an approved access request until the time shown; the other keys of those projects stay closed. With none, it prints `projects: none` and `secrets:  none granted one by one`, pointing to `darkey request --secret NAME` (see `darkey-access-requests`).
+
+`darkey keys` is the catalog to pick from: an agent with no project at all still sees every project and key name, so it finds what to request itself (see `darkey-access-requests`); never ask the user for a project or key name.
 
 `darkey status` says whether a token is set, never the token. If the vault shows `locked`, ask the user to unlock it in the desktop app.
 
