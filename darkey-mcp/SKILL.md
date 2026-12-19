@@ -1,0 +1,65 @@
+---
+name: darkey-mcp
+description: 'Use the Darkey MCP server (`darkey mcp`) and its tools list_secrets, run_with_secrets, http_request_with_secret, request_access and access_status to use API keys and key files without seeing them. Use when these tools are available in your client, when you need to know which secret names or proxy routes a project has, or when the user asks to add Darkey to Claude Code, Cursor, Codex or another MCP client.'
+license: MIT
+allowed-tools: Bash, Read, Edit
+---
+
+# Darkey MCP server
+
+`darkey mcp` is an MCP server over stdio. It uses the agent token saved by `darkey login` (see `darkey-setup`). **No tool ever returns a secret value**: values in outputs appear as `[darkey:NAME]`.
+
+## Install in a client
+
+```bash
+# Claude Code
+claude mcp add darkey -- darkey mcp --project <project-id>
+```
+
+```json
+// Cursor: .cursor/mcp.json (project) or ~/.cursor/mcp.json — same shape for Claude Desktop and most clients
+{ "mcpServers": { "darkey": { "command": "darkey", "args": ["mcp", "--project", "<project-id>"] } } }
+```
+
+```toml
+# Codex: ~/.codex/config.toml
+[mcp_servers.darkey]
+command = "darkey"
+args = ["mcp", "--project", "<project-id>"]
+```
+
+`--project` is the default project for every tool (falls back to `DARKEY_PROJECT`, then the saved config). Never put the agent token in an MCP config file: `darkey mcp` reads it from Darkey's own config.
+
+## Tools
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `list_secrets` | `project?` | secret **names** and proxy routes (with the secrets each route needs). Never values. |
+| `http_request_with_secret` | `path`, `method?` (GET), `headers?`, `body?`, `project?` | `{ status, headers, body, truncated }`, masked. `path` = route prefix + upstream path, e.g. `/openai/v1/models`. |
+| `run_with_secrets` | `command`, `project?`, `only?`, `cwd?`, `timeout_secs?` (120, max 1800) | `{ exit_code, timed_out, stdout, stderr }`, masked, output capped at 256 KiB. `command` runs with `sh -c`; secrets are env vars named after them. |
+| `request_access` | `project`, `reason`, `ttl_secs?` | request id + status. See `darkey-access-requests`. |
+| `access_status` | `id` | `pending`, `approved`, `denied` or `expired`. |
+
+`request_access` / `access_status`, and the `kind`/filename shown by `list_secrets` for file secrets, need a recent darkey CLI. If they are missing from your tool list, the installed CLI predates them: tell the user.
+
+## How to use them
+
+1. Start with `list_secrets` to learn the exact names and routes. Do not guess names.
+2. HTTP API with a header key → `http_request_with_secret` (the key never reaches any process). Do not set `Authorization` yourself.
+3. Commands, SDKs, signing, key files → `run_with_secrets`, with `only` set to what the command needs. Same command-writing rules as `darkey-run` (file secrets are paths; never `cat` them).
+4. A tool answers "no access to project", 401 or 403 → stop and follow `darkey-access-requests`. Vault locked (423) → ask the user to unlock it in the desktop app.
+
+```json
+{ "tool": "http_request_with_secret", "arguments": { "path": "/github/repos/acme/api/issues?state=open", "method": "GET" } }
+{ "tool": "run_with_secrets", "arguments": { "command": "pnpm test:e2e", "only": ["STRIPE_SECRET_KEY"], "cwd": "/work/app", "timeout_secs": 600 } }
+```
+
+## Security rules (same in every Darkey skill)
+
+1. **Never display a value.** In `run_with_secrets`, no `env`, `printenv`, `echo $KEY`, `cat` of a key file, header dumps.
+2. **Never move a value out of the command** (no files, `.env`, commits, caches, background processes that outlive it).
+3. **Never put a value in the conversation**, and never ask the user to paste one: ask them to store it in Darkey.
+4. **`[darkey:NAME]` means it worked.** Never try to read past the mask (hex, reversing, slicing, hashing, re-encoding).
+5. **Do not touch Darkey's own credentials**: `~/.config/darkey/config.toml`, `$DARKEY_TOKEN`, the desktop app's data.
+6. **No access is an answer, not an obstacle.** On a refusal, follow `darkey-access-requests`; never look for the key elsewhere.
+7. **Owner actions belong to the human** (`darkey owner …`, `agents create`, `secrets set/rm`, `projects …`).

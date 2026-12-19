@@ -1,0 +1,12 @@
+{
+  "name": "darkey-skills",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent skills for Darkey: use secrets through the CLI, the MCP server and access requests, without ever seeing them.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/darkey-dev/darkey-skills.git"
+  },
+  "keywords": ["skills", "agents", "secrets", "darkey", "claude-code", "cursor", "codex"]
+}
