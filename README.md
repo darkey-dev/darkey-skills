@@ -12,6 +12,7 @@ Darkey is an open-source (MIT) secrets manager for AI agents. The owner keeps AP
 - [`darkey-proxy`](./darkey-proxy/SKILL.md) — call HTTP APIs through the local injecting proxy (host allowlist); when to prefer it.
 - [`darkey-mcp`](./darkey-mcp/SKILL.md) — the `darkey mcp` server: tools (including `list_keys`, the key catalog), and config for Claude Code, Cursor, Codex.
 - [`darkey-access-requests`](./darkey-access-requests/SKILL.md) — find the exact project and key names with `darkey keys` / `list_keys` (never ask the user for them), then ask the owner for one key at a time (Yes/No popup in the desktop app) with an honest reason, or exceptionally for a whole project; a yes opens what was asked only, for the duration the owner picks (90 days max); accept the answer.
+- [`darkey-ssh`](./darkey-ssh/SKILL.md) — run a command on one of the owner's servers without the SSH key: the owner reads the exact command and answers, Darkey runs it and returns the masked output; how to write a command that is easy to judge, and never work around a filter.
 - [`darkey-setup`](./darkey-setup/SKILL.md) — human-assisted `darkey login`, `darkey status` / `darkey me` / `darkey keys`, and what an agent must never do as the owner.
 
 Every skill repeats the same seven security rules, so each one stands alone.
